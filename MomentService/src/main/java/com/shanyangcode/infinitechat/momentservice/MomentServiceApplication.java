@@ -5,6 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
+@EnableFeignClients
 @MapperScan("com.shanyangcode.infinitechat.momentservice.mapper")
 public class MomentServiceApplication {
 

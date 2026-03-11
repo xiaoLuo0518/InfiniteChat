@@ -44,7 +44,6 @@ import java.time.LocalDateTime;
 @Slf4j
 public class RedPacketServiceImpl extends ServiceImpl<RedPacketMapper, RedPacket> implements RedPacketService {
 
-    private final UserServiceImpl userServiceImpl;
     private final UserBalanceMapper userBalanceMapper;
     private final BalanceLogMapper balanceLogmapper;
     private final RedPacketMapper redPacketMapper;
@@ -53,8 +52,7 @@ public class RedPacketServiceImpl extends ServiceImpl<RedPacketMapper, RedPacket
     private final Snowflake snowflake;
 
     @Autowired
-    public RedPacketServiceImpl(UserMapper userMapper, UserServiceImpl userServiceImpl, UserBalanceMapper userBalanceMapper, BalanceLogMapper balanceLogmapper, RedPacketMapper redPacketMapper, MessageServiceImpl messageService, RedisTemplate<String, Object> redisTemplate) {
-        this.userServiceImpl = userServiceImpl;
+    public RedPacketServiceImpl(UserBalanceMapper userBalanceMapper, BalanceLogMapper balanceLogmapper, RedPacketMapper redPacketMapper, MessageServiceImpl messageService, RedisTemplate<String, Object> redisTemplate) {
         this.userBalanceMapper = userBalanceMapper;
         this.balanceLogmapper = balanceLogmapper;
         this.redPacketMapper = redPacketMapper;
@@ -68,6 +66,7 @@ public class RedPacketServiceImpl extends ServiceImpl<RedPacketMapper, RedPacket
 
     //发送红包消息
     @Override
+    @Transactional
     public SendRedPacketResponse sendRedPacket(SendRedPacketRequest sendRedPacketRequest) {
         //1.提取并验证参数
         SendRedPacketRequest.Body body = sendRedPacketRequest.getBody();
