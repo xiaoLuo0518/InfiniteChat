@@ -6,14 +6,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
 import com.shanyangcode.infinitechat.messagingservice.util.RedPacketExpireListener;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.data.redis.connection.MessageListener;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.data.redis.connection.RedisPassword;
-import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
@@ -22,7 +19,7 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
 
-@SpringBootConfiguration
+@Configuration
 public class RedisConfig {
 
     private final RedPacketExpireListener redPacketExpireListener;
@@ -31,14 +28,6 @@ public class RedisConfig {
     @Lazy
     public RedisConfig(RedPacketExpireListener redPacketExpireListener) {
         this.redPacketExpireListener = redPacketExpireListener;
-    }
-
-    @Bean
-    public RedisConnectionFactory redisConnectionFactory() {
-        // 创建 Lettuce 连接工厂，连接到本地 Redis
-        RedisStandaloneConfiguration config = new RedisStandaloneConfiguration("47.104.169.101", 6379);
-        config.setPassword(RedisPassword.of("e65K4t8w2"));
-        return new LettuceConnectionFactory(config);
     }
 
     @Bean
@@ -58,9 +47,9 @@ public class RedisConfig {
     }
 
     @Bean
-    public RedisMessageListenerContainer redisContainer() {
+    public RedisMessageListenerContainer redisContainer(RedisConnectionFactory redisConnectionFactory) {
         RedisMessageListenerContainer redisContainer = new RedisMessageListenerContainer();
-        redisContainer.setConnectionFactory(redisConnectionFactory());
+        redisContainer.setConnectionFactory(redisConnectionFactory);
 
         PatternTopic topic = new PatternTopic("__keyevent@0__:expired");
         redisContainer.addMessageListener((MessageListener) redPacketExpireListener, topic);

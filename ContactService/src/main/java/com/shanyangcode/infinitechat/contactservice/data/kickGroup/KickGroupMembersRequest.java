@@ -22,7 +22,6 @@ public class KickGroupMembersRequest {
     /**
      * 操作者的 userId
      */
-    @NotNull(message = "操作者id不能为空")
     private Long operatorId;
 
     /**

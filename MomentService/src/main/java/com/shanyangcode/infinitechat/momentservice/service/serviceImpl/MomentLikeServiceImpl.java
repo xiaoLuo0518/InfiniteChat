@@ -28,9 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.validation.constraints.NotNull;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -122,22 +120,19 @@ public class MomentLikeServiceImpl extends ServiceImpl<MomentLikeMapper, MomentL
     @Override
     public DeleteLikeResponse deleteMomentLikeResponse(DeleteLikeRequest deleteLikeRequest) {
         QueryWrapper<MomentLike> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq(MomentConstants.FIELD_COMMENT_ID,deleteLikeRequest.getMomentId())
+        queryWrapper.eq(MomentConstants.FIELD_MOMENT_ID,deleteLikeRequest.getMomentId())
                 .eq(MomentConstants.FIELD_LIKE_ID,deleteLikeRequest.getLikeId())
                 .eq(MomentConstants.FIELD_USER_ID,deleteLikeRequest.getUserId());
 
-        MomentLike momentLike = this.getById(queryWrapper);
+        MomentLike momentLike = this.getOne(queryWrapper);
 
         if (momentLike==null){
             log.error("删除点赞失败，找不到点赞记录，朋友圈id：{}，点赞id：{}，用户id：{}",deleteLikeRequest.getMomentId(),deleteLikeRequest.getLikeId(),deleteLikeRequest.getUserId());
             throw new UserException(ErrorEnum.DELETE_MOMENT_LIKE_FAILED_MSG);
         }
 
-        momentLike.setIsDelete(MomentConstants.DELETED);
-        momentLike.setUpdateTime(new Date());
-
-        boolean save = this.save(momentLike);
-        if (!save){
+        boolean removed = this.removeById(momentLike.getLikeId());
+        if (!removed){
             throw new DataBaseException(ErrorEnum.DATABASE_ERROR.getCode(),ErrorEnum.DATABASE_ERROR.getMessage());
         }
         log.info("删除点赞成功，朋友圈id：{}，点赞id：{}，用户id：{}",deleteLikeRequest.getMomentId(),deleteLikeRequest.getLikeId(),deleteLikeRequest.getUserId());

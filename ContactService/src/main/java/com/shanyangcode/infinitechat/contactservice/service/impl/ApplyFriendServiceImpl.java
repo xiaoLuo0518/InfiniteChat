@@ -163,6 +163,13 @@ public class ApplyFriendServiceImpl extends ServiceImpl<ApplyFriendMapper, Apply
     @Transactional
     public ModifyApplyResponse modifyApply(ModifyApplyRequest request) {
         Long applyFriendId = request.getApplyFriendId();
+        ApplyFriend application = applyFriendMapper.selectById(applyFriendId);
+        if (application == null) {
+            throw new ServiceException("好友申请不存在");
+        }
+        if (request.getUserUuid() == null || !request.getUserUuid().equals(application.getTargetId())) {
+            throw new ServiceException("无权处理该好友申请");
+        }
 
         FriendApplicationStatus newStatus = FriendApplicationStatus.fromCode(request.getStatus());
         switch (newStatus) {
@@ -170,6 +177,7 @@ public class ApplyFriendServiceImpl extends ServiceImpl<ApplyFriendMapper, Apply
                 return handleAcceptStatus(applyFriendId);
             case READ:
                 handleReadStatus(applyFriendId);
+                return new ModifyApplyResponse();
             case REJECTED:
             case EXPIRED:
             default:

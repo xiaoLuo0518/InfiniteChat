@@ -50,7 +50,7 @@ public class CommonServiceImpl implements CommonService {
             throw new RuntimeException(e);
         }
 
-        return new SMSResponse().setCode(code).setPhone(phone);
+        return new SMSResponse().setPhone(phone);
 
     }
 

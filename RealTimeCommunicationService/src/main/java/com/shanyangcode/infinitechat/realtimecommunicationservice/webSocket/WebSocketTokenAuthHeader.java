@@ -18,18 +18,17 @@ public class WebSocketTokenAuthHeader extends ChannelInboundHandlerAdapter {
         if (msg instanceof FullHttpRequest) {
             FullHttpRequest httpRequest = (FullHttpRequest) msg;
 
-            //从http请求获取userUuid
-            String userUuid = Optional.ofNullable(httpRequest.headers().get("userUuid"))
+            String authorization = Optional.ofNullable(httpRequest.headers().get("Authorization"))
                     .map(CharSequence::toString)
                     .orElse("");
-            //从http请求获取token
-            String token = Optional.ofNullable(httpRequest.headers().get("token"))
+            String token = authorization.startsWith("Bearer ")
+                    ? authorization.substring("Bearer ".length()).trim()
+                    : Optional.ofNullable(httpRequest.headers().get("token"))
                     .map(CharSequence::toString)
-                    .orElse(" ");
+                    .orElse("");
 
-            //将uid和token赋给channel
+            // 用户身份不再由客户端声明，而是在握手完成后通过 Sa-Token 解析。
             NettyUtils.setAttr(ctx.channel(), NettyUtils.TOKEN, token);
-            NettyUtils.setAttr(ctx.channel(), NettyUtils.UID, userUuid);
 
             ctx.pipeline().remove(this);
             ctx.fireChannelRead(httpRequest);

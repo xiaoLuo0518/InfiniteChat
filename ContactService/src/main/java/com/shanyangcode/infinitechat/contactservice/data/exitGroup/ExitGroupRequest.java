@@ -24,6 +24,5 @@ public class ExitGroupRequest {
     /**
      * 用户ID
      */
-    @NotNull(message = "userId不能为空")
     private Long userId;
 }

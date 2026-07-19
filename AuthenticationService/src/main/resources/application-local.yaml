@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3307/InfiniteChat?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: root
+    password: infinitechat
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password: infinitechat
+
+redisson:
+  transportMode: NIO
+  singleServerConfig:
+    address: redis://127.0.0.1:6379
+    password: infinitechat
+    connectionPoolSize: 16
+    connectionMinimumIdleSize: 2
+
+minio:
+  url: http://127.0.0.1:9002
+  access-key: minioadmin
+  secret-key: minioadmin123

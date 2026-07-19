@@ -12,6 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <spring-boot.version>2.6.13</spring-boot.version>
+        <sa-token.version>1.45.0</sa-token.version>
     </properties>
     <dependencies>
         <dependency>
@@ -59,9 +60,14 @@
         </dependency>
 
         <dependency>
-            <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt</artifactId>
-            <version>0.9.1</version>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-spring-boot-starter</artifactId>
+            <version>${sa-token.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>cn.dev33</groupId>
+            <artifactId>sa-token-redis-jackson</artifactId>
+            <version>${sa-token.version}</version>
         </dependency>
 
         <dependency>
@@ -114,7 +120,6 @@
                     <mainClass>
                         com.shanyangcode.infinitechat.realtimecommunicationservice.RealTimeCommunicationServiceApplication
                     </mainClass>
-                    <skip>true</skip>
                 </configuration>
                 <executions>
                     <execution>

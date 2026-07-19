@@ -44,5 +44,13 @@ spring:
         max-active: 8
         max-wait: -1ms
 
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 3000
+        readTimeout: 5000
+        loggerLevel: basic
+
 
 

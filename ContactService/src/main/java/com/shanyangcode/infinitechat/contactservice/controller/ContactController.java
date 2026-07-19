@@ -70,9 +70,11 @@ public class ContactController {
      * @return
      */
     @GetMapping("/{userUuid}/user")
-    public Result<SearchUserResponse> searchUser(@Valid @PathVariable Long userUuid, @RequestParam(required = false) String phone) {
+    public Result<SearchUserResponse> searchUser(@RequestHeader("X-User-Id") Long currentUserId,
+                                                 @PathVariable Long userUuid,
+                                                 @RequestParam(required = false) String phone) {
         SearchUserRequest request = new SearchUserRequest();
-        request.setUserUuid(userUuid);
+        request.setUserUuid(currentUserId);
         request.setPhone(phone);
 
         SearchUserResponse searchUserResponse = contactService.searchUser(request);
@@ -84,19 +86,22 @@ public class ContactController {
     //添加好友
     @PostMapping("/{userUuid}/addFriend/{receiveUserUuid}")
     public Result<AddFriendResponse> addFriend(
+            @RequestHeader("X-User-Id") Long currentUserId,
             @NotNull(message = "发起人不能为空") @PathVariable("userUuid") String userUuid,
             @NotNull(message = "接受者不能为空") @PathVariable("receiveUserUuid") String receiveUserUuid,
             @RequestBody AddFriendRequest request) throws Exception {
 
-        AddFriendResponse response = applyFriendService.addFriend(userUuid, receiveUserUuid, request);
+        AddFriendResponse response = applyFriendService.addFriend(String.valueOf(currentUserId), receiveUserUuid, request);
         return Result.OK(response);
     }
 
 
     //获取好友申请列表
     @GetMapping("/{userUuid}/apply")
-    public Result<ApplyListResponse> getApplyList(@PathVariable Long userUuid, @Valid @ModelAttribute ApplyListRequest applyListRequest) {
-        applyListRequest.setUserUuid(userUuid);
+    public Result<ApplyListResponse> getApplyList(@RequestHeader("X-User-Id") Long currentUserId,
+                                                 @PathVariable Long userUuid,
+                                                 @Valid @ModelAttribute ApplyListRequest applyListRequest) {
+        applyListRequest.setUserUuid(currentUserId);
         ApplyListResponse applyList = applyFriendService.getApplyList(applyListRequest);
         return Result.OK(applyList);
     }
@@ -104,16 +109,20 @@ public class ContactController {
 
     //删除好友
     @DeleteMapping("/{userUuid}/deleteFriend/{receiverId}")
-    public Result<DeleteFriendResponse> deleteFriend(@PathVariable Long userUuid, @PathVariable Long receiverId) {
-        DeleteFriendRequest request = new DeleteFriendRequest().setUserUuid(userUuid).setReceiveUserUuid(receiverId);
+    public Result<DeleteFriendResponse> deleteFriend(@RequestHeader("X-User-Id") Long currentUserId,
+                                                     @PathVariable Long userUuid,
+                                                     @PathVariable Long receiverId) {
+        DeleteFriendRequest request = new DeleteFriendRequest().setUserUuid(currentUserId).setReceiveUserUuid(receiverId);
         DeleteFriendResponse deleteFriendResponse = friendService.deleteFriend(request);
         return Result.OK(deleteFriendResponse);
     }
 
     //拉黑好友
     @PostMapping("/{userUuid}/blockFriend/{receiverId}")
-    public Result<BlockFriendResponse> blockFriend(@PathVariable Long userUuid, @PathVariable Long receiverId) {
-        BlockFriendRequest request = new BlockFriendRequest().setUserUuid(userUuid).setReceiveUserUuid(receiverId);
+    public Result<BlockFriendResponse> blockFriend(@RequestHeader("X-User-Id") Long currentUserId,
+                                                  @PathVariable Long userUuid,
+                                                  @PathVariable Long receiverId) {
+        BlockFriendRequest request = new BlockFriendRequest().setUserUuid(currentUserId).setReceiveUserUuid(receiverId);
         BlockFriendResponse blockFriendResponse = friendService.blockFriend(request);
         return Result.OK(blockFriendResponse);
     }
@@ -121,7 +130,9 @@ public class ContactController {
 
     //处理好友申请
     @PostMapping("/modifyapply")
-    public Result<ModifyApplyResponse> modifyFriendApplicationStatus(@RequestBody ModifyApplyRequest modifyApplyRequest) throws Exception {
+    public Result<ModifyApplyResponse> modifyFriendApplicationStatus(@RequestHeader("X-User-Id") Long currentUserId,
+                                                                     @RequestBody ModifyApplyRequest modifyApplyRequest) throws Exception {
+        modifyApplyRequest.setUserUuid(currentUserId);
         ModifyApplyResponse response = applyFriendService.modifyApply(modifyApplyRequest);
         return Result.OK(response);
     }
@@ -129,28 +140,36 @@ public class ContactController {
 
     //获取好友信息详情
     @GetMapping("/{userUuid}/friend/{friendUuid}")
-    public Result<FriendDetailResponse> getFriendDetail(@Valid @ModelAttribute FriendDetailRequest request) {
+    public Result<FriendDetailResponse> getFriendDetail(@RequestHeader("X-User-Id") Long currentUserId,
+                                                        @Valid @ModelAttribute FriendDetailRequest request) {
+        request.setUserUuid(currentUserId);
         FriendDetailResponse response = friendService.getFriendDetails(request);
         return Result.OK(response);
     }
 
     //创建群聊
     @PostMapping("/groups")
-    public Result<CreateGroupResponse> createGroup(@Valid @RequestBody CreateGroupRequest request) {
+    public Result<CreateGroupResponse> createGroup(@RequestHeader("X-User-Id") Long currentUserId,
+                                                   @Valid @RequestBody CreateGroupRequest request) {
+        request.setCreatorId(currentUserId);
         CreateGroupResponse response = sessionService.createGroup(request);
         return Result.OK(response);
     }
 
     //邀请好友进入群聊
     @PostMapping("/groups/invite")
-    public Result<InviteGroupResponse> inviteGroup(@Valid @RequestBody InviteGroupRequest request) {
+    public Result<InviteGroupResponse> inviteGroup(@RequestHeader("X-User-Id") Long currentUserId,
+                                                   @Valid @RequestBody InviteGroupRequest request) {
+        request.setInviteUserId(currentUserId);
         InviteGroupResponse response = groupService.inviteGroup(request);
         return Result.OK(response);
     }
 
     //踢出群聊
     @PostMapping("/group/kick")
-    public Result<KickGroupMembersResponse> kickGroupMembers(@Valid @RequestBody KickGroupMembersRequest request) {
+    public Result<KickGroupMembersResponse> kickGroupMembers(@RequestHeader("X-User-Id") Long currentUserId,
+                                                             @Valid @RequestBody KickGroupMembersRequest request) {
+        request.setOperatorId(currentUserId);
         KickGroupMembersResponse response = kickGroupService.kickGroupMembers(request);
 
         return Result.OK(response);
@@ -166,7 +185,9 @@ public class ContactController {
 
 
     @PostMapping("/group/exit")
-    public Result<ExitGroupResponse> exitGroup(@RequestBody ExitGroupRequest groupExitRequest) {
+    public Result<ExitGroupResponse> exitGroup(@RequestHeader("X-User-Id") Long currentUserId,
+                                               @RequestBody ExitGroupRequest groupExitRequest) {
+        groupExitRequest.setUserId(currentUserId);
         ExitGroupResponse response = exitGroupService.exitGroup(groupExitRequest);
         return Result.OK(response);
     }

@@ -4,7 +4,6 @@ import lombok.Getter;
 
 @Getter
 public enum TimeOutEnum {
-    JWT_TIME_OUT("token time out(day)","jwt:", 24),
     CODE_TIME_OUT("code time out(minute)","sms:code:", 500000);
 
     private final String name;

@@ -12,14 +12,11 @@ public enum ConfigEnum {
     SMS_ACCESS_KEY_SECRET("smsAccessKeySecret","rGp3V1PL0i72DrdDnwtDXUa0xlLZbi"),
     SMS_SIG_NAME("smsSigName","Zzw"),
     SMS_TEMPLATE_CODE("smsTemplateCode","SMS_468395208"),
-    TOKEN_SECRET_KEY("tokenSecretKey","goat"),
     PASSWORD_SALT("passwordSalt","goat"),
     WX_STATE("wxState","goat"),
     WORKED_ID("workedId","1"),
     DATACENTER_ID("DATACENTER_ID","1"),
     IMAGE_URI("imageUri","http://47.113.96.105/img/avatar/"),
-    MEDIA_TYPE("mediaType","application/json; charset=utf-8"),
-    MSG_URL("msgUrl","/api/v1/message/user/"), //RealTimeCommunicationService服务推送接口
     KAFKA_TOPICS("kafkaTopics","thousands_word_message"),
     HTTP_CONFIG("httpConfig","application/json; charset=utf-8"),
     IMAGE_PATH("imagePath", "/home/img/avatar/");

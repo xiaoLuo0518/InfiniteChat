@@ -14,7 +14,6 @@ import javax.validation.constraints.NotNull;
 @Data
 @Accessors(chain = true)
 public class ApplyListRequest {
-    @NotNull(message = "用户 uuid 不能为空")
     private Long userUuid;
 
     private int pageNum;

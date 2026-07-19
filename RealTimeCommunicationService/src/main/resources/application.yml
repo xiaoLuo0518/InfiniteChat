@@ -22,3 +22,11 @@ server:
 netty:
   name: NettyService
   port: 8084
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 86400
+  active-timeout: -1
+  is-concurrent: false
+  is-share: false

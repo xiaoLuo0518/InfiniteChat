@@ -51,19 +51,27 @@ public class MomentController {
 
 
     @PostMapping("createMoment")
-    public Result<?> createMoment(@Valid @RequestBody CreateMomentRequest createMomentRequest) throws Exception {
+    public Result<?> createMoment(@RequestHeader("X-User-Id") Long currentUserId,
+                                  @Valid @RequestBody CreateMomentRequest createMomentRequest) throws Exception {
+        createMomentRequest.setUserId(String.valueOf(currentUserId));
         CreateMomentResponse createMomentResponseResult = momentService.createMoment(createMomentRequest);
         return Result.OK(createMomentResponseResult);
     }
 
     @PostMapping("like/{momentId}")
-    public Result<CreateLikeResponse> likeMoment(@PathVariable Long momentId, @Valid @RequestBody CreateLikeRequest request) throws Exception {
+    public Result<CreateLikeResponse> likeMoment(@RequestHeader("X-User-Id") Long currentUserId,
+                                                 @PathVariable Long momentId,
+                                                 @Valid @RequestBody CreateLikeRequest request) throws Exception {
+        request.setUserId(currentUserId);
         CreateLikeResponse createLikeResponse = momentLikeService.likeMomentResponse(momentId, request);
         return Result.OK(createLikeResponse);
     }
 
     @PostMapping("comment/{momentId}")
-    public Result<CreateCommentResponse> commentMoment(@PathVariable Long momentId, @Valid @RequestBody MomentCommentDTO momentCommentDTO) throws Exception {
+    public Result<CreateCommentResponse> commentMoment(@RequestHeader("X-User-Id") Long currentUserId,
+                                                       @PathVariable Long momentId,
+                                                       @Valid @RequestBody MomentCommentDTO momentCommentDTO) throws Exception {
+        momentCommentDTO.setUserId(currentUserId);
         CreateCommentRequest createCommentRequest = new CreateCommentRequest();
         createCommentRequest.setMomentId(momentId);
         createCommentRequest.setMomentCommentDTO(momentCommentDTO);
@@ -75,28 +83,40 @@ public class MomentController {
 
 
     @DeleteMapping("/{momentId}")
-    public Result<DeleteMomentResponse> deleteMoment(@Valid @ModelAttribute DeleteMomentRequest request) {
+    public Result<DeleteMomentResponse> deleteMoment(@RequestHeader("X-User-Id") Long currentUserId,
+                                                     @PathVariable Long momentId,
+                                                     @Valid @ModelAttribute DeleteMomentRequest request) {
+        request.setMomentId(momentId).setUserId(currentUserId);
         DeleteMomentResponse deleteMomentResponse = momentService.deleteMoment(request);
         return Result.OK(deleteMomentResponse);
     }
 
 
     @DeleteMapping("like/{momentId}")
-    public Result<DeleteLikeResponse> deleteLikeMoment(@Valid @ModelAttribute DeleteLikeRequest deleteLikeRequest) {
+    public Result<DeleteLikeResponse> deleteLikeMoment(@RequestHeader("X-User-Id") Long currentUserId,
+                                                       @PathVariable Long momentId,
+                                                       @Valid @ModelAttribute DeleteLikeRequest deleteLikeRequest) {
+        deleteLikeRequest.setMomentId(momentId).setUserId(currentUserId);
         DeleteLikeResponse deleteLikeResponse = momentLikeService.deleteMomentLikeResponse(deleteLikeRequest);
         return Result.OK(deleteLikeResponse);
     }
 
 
     @DeleteMapping("comment/{momentId}")
-    public Result<DeleteCommentResponse> deleteMomentComment(@Valid @ModelAttribute DeleteCommentRequest deleteCommentRequest) {
+    public Result<DeleteCommentResponse> deleteMomentComment(@RequestHeader("X-User-Id") Long currentUserId,
+                                                             @PathVariable Long momentId,
+                                                             @Valid @ModelAttribute DeleteCommentRequest deleteCommentRequest) {
+        deleteCommentRequest.setMomentId(momentId).setUserId(currentUserId);
         DeleteCommentResponse deleteCommentResponse = momentCommentService.deleteComment(deleteCommentRequest);
         return Result.OK(deleteCommentResponse);
     }
 
 
     @GetMapping("list/{userId}")
-    public Result<GetMomentListResponse> getMomentList(@Valid @ModelAttribute GetMomentListRequest request) {
+    public Result<GetMomentListResponse> getMomentList(@RequestHeader("X-User-Id") Long currentUserId,
+                                                       @PathVariable Long userId,
+                                                       @Valid @ModelAttribute GetMomentListRequest request) {
+        request.setUserId(currentUserId);
         GetMomentListResponse response = momentService.getMomentList(request);
         return Result.OK(response);
     }

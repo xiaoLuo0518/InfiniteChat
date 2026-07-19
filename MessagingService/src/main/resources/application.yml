@@ -45,3 +45,11 @@ spring:
   kafka:
     bootstrap-servers:
       - 47.110.76.14:9093
+
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 3000
+        readTimeout: 5000
+        loggerLevel: basic

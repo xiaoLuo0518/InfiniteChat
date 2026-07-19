@@ -4,8 +4,8 @@ import com.shanyangcode.infinitechat.momentservice.cosntant.NoticeMomentEnum;
 import com.shanyangcode.infinitechat.momentservice.model.User;
 import com.shanyangcode.infinitechat.momentservice.model.vo.MomentRTCVO;
 import com.shanyangcode.infinitechat.momentservice.service.NotificationService;
+import com.shanyangcode.infinitechat.momentservice.service.MomentNotificationSender;
 import com.shanyangcode.infinitechat.momentservice.service.UserService;
-import com.shanyangcode.infinitechat.momentservice.util.SendOkHttpRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -21,12 +21,12 @@ import java.util.List;
 @Service
 @Slf4j
 public class MomentNotificationServiceImpl implements NotificationService {
-    private final SendOkHttpRequest sendOkHttpRequest;
+    private final MomentNotificationSender notificationSender;
     private final UserService userService;
 
     @Autowired
-    public MomentNotificationServiceImpl(SendOkHttpRequest sendOkHttpRequest, UserService userService) {
-        this.sendOkHttpRequest = sendOkHttpRequest;
+    public MomentNotificationServiceImpl(MomentNotificationSender notificationSender, UserService userService) {
+        this.notificationSender = notificationSender;
         this.userService = userService;
     }
 
@@ -48,7 +48,7 @@ public class MomentNotificationServiceImpl implements NotificationService {
         momentRTCVO.setAvatar(avatar);
         momentRTCVO.setNoticeType(NoticeMomentEnum.CREATE_MOMENT_NOTICE.getValue());
 
-        sendOkHttpRequest.sendNotification(momentRTCVO, senderUserId, NoticeMomentEnum.CREATE_MOMENT_NOTICE.getValue(), momentId);
+        notificationSender.sendNotification(momentRTCVO);
 
         log.debug("朋友圈创建通知发送完成");
     }
@@ -78,12 +78,7 @@ public class MomentNotificationServiceImpl implements NotificationService {
 
 
         // 发送通知
-        sendOkHttpRequest.sendNotification(
-                momentRTCVO,
-                senderUserId,
-                NoticeMomentEnum.CREATE_MOMENT_COMMENT_LIKE_NOTICE.getValue(),
-                momentId
-        );
+        notificationSender.sendNotification(momentRTCVO);
 
         log.debug("点赞或评论通知发送完成");
 

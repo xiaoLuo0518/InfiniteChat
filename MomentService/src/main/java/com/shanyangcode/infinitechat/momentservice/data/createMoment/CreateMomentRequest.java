@@ -15,7 +15,6 @@ import java.util.List;
 @Data
 @Accessors(chain = true)
 public class CreateMomentRequest {
-    @NotEmpty(message = "userId不能为空")
     private String userId;
     private String text;
     private List<String> medialUrl;

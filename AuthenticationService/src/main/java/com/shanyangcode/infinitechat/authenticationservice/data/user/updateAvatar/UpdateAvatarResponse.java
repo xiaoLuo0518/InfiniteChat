@@ -17,11 +17,6 @@ public class UpdateAvatarResponse {
     private String userName;
 
     /**
-     * 密码
-     */
-    private String password;
-
-    /**
      * 邮箱
      */
     private String email;

@@ -1,14 +1,13 @@
 package com.shanyangcode.infinitechat.realtimecommunicationservice.webSocket;
 
+import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.json.JSONUtil;
-import com.shanyangcode.infinitechat.realtimecommunicationservice.Utils.JwtUtil.JwtUtil;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.constants.MessageTypeEnum;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.constants.UserConstants;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.exception.MessageTypeException;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.model.AckData;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.model.LogOutData;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.model.message.MessageDTO;
-import io.jsonwebtoken.Claims;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
@@ -134,12 +133,12 @@ public class MessageInBoundHandler extends SimpleChannelInboundHandler<TextWebSo
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
             //token的信息已经被NettyUtils贴到了管道中
             String token = NettyUtils.getAttr(ctx.channel(), NettyUtils.TOKEN);
-            String userUuid = NettyUtils.getAttr(ctx.channel(), NettyUtils.UID);
-            //对token进行验证，不通过直接关闭连接
-            if (!validateToken(userUuid, token)) {
+            String userUuid = resolveUserId(token);
+            if (userUuid == null) {
                 log.info("token invalid");
                 ctx.close();
             } else {
+                NettyUtils.setAttr(ctx.channel(), NettyUtils.UID, userUuid);
                 //将登录信息放入到 redis，用户与 netty 服务器的映射
                 redisTemplate.opsForValue().set(UserConstants.USER_SESSION + userUuid, InetAddress.getLocalHost().getHostAddress());
 
@@ -185,19 +184,17 @@ public class MessageInBoundHandler extends SimpleChannelInboundHandler<TextWebSo
     }
 
 
-    private boolean validateToken(String userUuid, String token) {
-        Claims claims = null;
+    private String resolveUserId(String token) {
+        if (token == null || token.trim().isEmpty()) {
+            return null;
+        }
         try {
-            claims = JwtUtil.parse(token);
+            Object loginId = StpUtil.getLoginIdByToken(token);
+            return loginId == null ? null : loginId.toString();
         } catch (Exception e) {
-            log.info("token不合法!");
+            log.info("Sa-Token 登录状态无效");
+            return null;
         }
-        //校验不通过直接返回false
-        String userID = null;
-        if (claims != null) {
-            userID = claims.getSubject();
-        }
-        return userID != null && userID.equals(userUuid);
     }
 
 

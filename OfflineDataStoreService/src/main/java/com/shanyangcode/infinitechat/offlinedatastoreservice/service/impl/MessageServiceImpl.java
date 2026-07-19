@@ -57,7 +57,8 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         List<OfflineMessage> offlineMessageList = new ArrayList<>();
 
         //没有消息
-        if (sessionIds.isEmpty()) {
+        if (sessionIds == null || sessionIds.isEmpty()) {
+            offlineMessageResponse.setOfflineMessages(offlineMessageList);
             return offlineMessageResponse;
         }
 
@@ -79,12 +80,10 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
             }
 
             //从map中找到sessionId对应的List<offlineMessageDetails>
-            List<OfflineMessageDetail> offlineMessageDetails = offlineMsgDetails.get(session.getId());
-
-            if (!offlineMessageDetails.isEmpty()) {
-                offlineMessage.setOfflineMessageDetails(offlineMessageDetails);
-                offlineMessage.setTotal((long) offlineMessageDetails.size());
-            }
+            List<OfflineMessageDetail> offlineMessageDetails =
+                    offlineMsgDetails.getOrDefault(session.getId(), Collections.emptyList());
+            offlineMessage.setOfflineMessageDetails(offlineMessageDetails);
+            offlineMessage.setTotal((long) offlineMessageDetails.size());
 
 
             offlineMessageList.add(offlineMessage);

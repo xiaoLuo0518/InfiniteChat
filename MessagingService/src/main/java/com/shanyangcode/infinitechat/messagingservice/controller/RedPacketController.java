@@ -39,14 +39,18 @@ public class RedPacketController {
     @PostMapping("/send")
     @PreventDuplicateSubmit //防止重复提交
     @SneakyThrows
-    public Result<SendRedPacketResponse> sendRedPacket(@RequestBody SendRedPacketRequest sendRedPacketRequest) {
+    public Result<SendRedPacketResponse> sendRedPacket(@RequestHeader("X-User-Id") Long currentUserId,
+                                                       @RequestBody SendRedPacketRequest sendRedPacketRequest) {
+        sendRedPacketRequest.setSendUserId(currentUserId);
         SendRedPacketResponse redPacketResponse = redPacketService.sendRedPacket(sendRedPacketRequest);
         return Result.OK(redPacketResponse);
     }
 
     @PostMapping("/receive")
     @PreventDuplicateSubmit //防止重复提交
-    public Result<ReceiveRedPacketResponse> receiveRedPacket(@RequestBody ReceiveRedPacketRequest request) {
+    public Result<ReceiveRedPacketResponse> receiveRedPacket(@RequestHeader("X-User-Id") Long currentUserId,
+                                                             @RequestBody ReceiveRedPacketRequest request) {
+        request.setUserId(currentUserId);
         ReceiveRedPacketResponse receiveRedPacketResponse = redPacketReceiveService.receiveRedPacket(request);
         return Result.OK(receiveRedPacketResponse);
     }

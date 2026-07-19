@@ -16,7 +16,6 @@ import java.util.List;
 @Accessors(chain = true)
 public class CreateGroupRequest {
 
-    @NotNull(message = "群主id不能为空")
     private Long creatorId;
 
     @NotNull(message = "群成员不能为空")

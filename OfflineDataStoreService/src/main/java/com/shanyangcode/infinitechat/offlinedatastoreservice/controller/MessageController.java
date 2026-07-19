@@ -7,6 +7,8 @@ import com.shanyangcode.infinitechat.offlinedatastoreservice.service.impl.Messag
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,7 +28,9 @@ public class MessageController {
     private MessageServiceImpl messageService;
 
     @PostMapping("/getOfflineMessage")
-    public Result<OfflineMessageResponse> getOfflineMessage(@Valid OfflineMessageRequest offlineMessageRequest) {
+    public Result<OfflineMessageResponse> getOfflineMessage(@RequestHeader("X-User-Id") Long currentUserId,
+                                                            @Valid @RequestBody OfflineMessageRequest offlineMessageRequest) {
+        offlineMessageRequest.setUserId(currentUserId);
         OfflineMessageResponse offlineMessage = messageService.getOfflineMessage(offlineMessageRequest);
         return Result.ok(offlineMessage);
     }

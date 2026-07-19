@@ -55,7 +55,7 @@ redisson:
 
   singleServerConfig:
     # Redis服务器地址，确保协议前缀正确（redis:// 或 rediss://）
-    address: redis://47.104.169.101/:6379
+    address: redis://47.104.169.101:6379
 
     # 连接池的最大连接数，影响并发处理能力
     connectionPoolSize: 500  # 根据系统并发需求和Redis服务器承载能力设置
@@ -97,3 +97,11 @@ minio:
   url: http://47.104.169.101:9000
   access-key: minioadmin
   secret-key: minioadmin
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 86400
+  active-timeout: -1
+  is-concurrent: false
+  is-share: false

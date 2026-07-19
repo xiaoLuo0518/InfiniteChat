@@ -1,19 +1,18 @@
 package com.shanyangcode.infinitechat.contactservice.service.impl;
 
-import com.alibaba.fastjson.JSON;
-import com.shanyangcode.infinitechat.contactservice.constants.ConfigEnum;
-import com.shanyangcode.infinitechat.contactservice.constants.UrlEnum;
 import com.shanyangcode.infinitechat.contactservice.data.addFriend.FriendApplicationNotification;
 import com.shanyangcode.infinitechat.contactservice.dto.push.NewGroupSessionNotification;
 import com.shanyangcode.infinitechat.contactservice.dto.push.NewSessionNotification;
+import com.shanyangcode.infinitechat.contactservice.feign.RealtimeCommunicationFeignClient;
 import com.shanyangcode.infinitechat.contactservice.service.PushService;
+import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
+import java.net.URI;
+import java.util.function.Consumer;
 
 /**
  * @ClassName PushService
@@ -27,85 +26,58 @@ public class PushServiceImpl implements PushService {
 
     private final StringRedisTemplate redisTemplate;
 
-    private final OkHttpClient okHttpClient;
+    private final RealtimeCommunicationFeignClient realtimeCommunicationFeignClient;
 
     @Autowired
-    public PushServiceImpl(StringRedisTemplate redisTemplate) {
+    public PushServiceImpl(StringRedisTemplate redisTemplate,
+                           RealtimeCommunicationFeignClient realtimeCommunicationFeignClient) {
         this.redisTemplate = redisTemplate;
-        this.okHttpClient = new OkHttpClient();
+        this.realtimeCommunicationFeignClient = realtimeCommunicationFeignClient;
     }
 
 
     @Override
     public void pushNewApply(Long userId, FriendApplicationNotification notification) throws Exception {
-        String urlEndpoint = UrlEnum.PUSH_NEW_APPLY.getUrl();
-        pushNotification(userId, notification, urlEndpoint);
+        pushNotification(userId, baseUri ->
+                realtimeCommunicationFeignClient.pushFriendApplication(baseUri, userId, notification));
     }
 
     @Override
     public void pushNewSession(Long applicantId, NewSessionNotification newSessionNotification) {
-        String urlEndpoint = UrlEnum.PUSH_NEW_SESSION.getUrl();
-        pushNotification(applicantId, newSessionNotification, urlEndpoint);
+        pushNotification(applicantId, baseUri ->
+                realtimeCommunicationFeignClient.pushNewSession(baseUri, applicantId, newSessionNotification));
     }
 
     @Override
     public void pushNewGroupSession(Long memberId, NewGroupSessionNotification notification) {
-        String urlEndpoint = UrlEnum.PUSH_NEW_GROUP_SESSION.getUrl();
-        pushNotification(memberId, notification, urlEndpoint);
+        pushNotification(memberId, baseUri ->
+                realtimeCommunicationFeignClient.pushNewGroupSession(baseUri, memberId, notification));
     }
 
     @Override
     public void pushInviteGroupSession(Long inviteeId, NewGroupSessionNotification notification) {
-        String urlEndpoint = UrlEnum.PUSH_NEW_GROUP_SESSION.getUrl();
-        pushNotification(inviteeId, notification, urlEndpoint);
+        pushNotification(inviteeId, baseUri ->
+                realtimeCommunicationFeignClient.pushNewGroupSession(baseUri, inviteeId, notification));
     }
 
     /**
      * 通用的推送通知方法
      *
      * @param receiverId   接收用户ID
-     * @param notification 通知对象
-     * @param urlEndpoint  URL端点
-     * @throws Exception
+     * @param sender Feign 调用
      */
-    private void pushNotification(Long receiverId, Object notification, String urlEndpoint) {
+    private void pushNotification(Long receiverId, Consumer<URI> sender) {
         String nettyServerIP = redisTemplate.opsForValue().get("user:session:" + receiverId.toString());
         if (nettyServerIP != null) {
-            //验证token
-            String token_key = "user:token:" + receiverId;
-            String token = redisTemplate.opsForValue().get(token_key);
-            if (token == null) {
-                log.error("用户token为空，无法发送消息给用户id：{}", receiverId);
-
-            }
-            //可以找到receiverId对应的长连接服务器地址
-            String requestBodyJson = JSON.toJSONString(notification);
-            MediaType mediaType = MediaType.get(ConfigEnum.MEDIA_TYPE.getValue());
-            RequestBody requestBody = RequestBody.create(mediaType, requestBodyJson);
-
-            //构建request请求
-            Request request = new Request.Builder()
-                    .url("http://" + nettyServerIP + ":8083" + urlEndpoint + receiverId)
-                    .post(requestBody)
-                    .build();
-
-            try (Response response = okHttpClient.newCall(request).execute();) {
-                if (!response.isSuccessful()) {
-                    log.error("推送消息失败，用户ID: {}, 响应码: {}, 响应消息: {}", receiverId, response.code(), response.message());
-                    // 根据需求，可以选择是否抛出异常或执行其他逻辑
-                } else {
-                    log.info("成功推送消息给用户ID: {}", receiverId);
-                }
-            } catch (IOException e) {
+            try {
+                sender.accept(URI.create("http://" + nettyServerIP + ":8083"));
+                log.info("成功推送消息给用户ID: {}", receiverId);
+            } catch (FeignException e) {
+                log.error("推送消息失败，用户ID: {}, HTTP状态: {}", receiverId, e.status(), e);
                 throw new RuntimeException(e);
             }
-
-
         } else {
-            // 用户已下线，处理逻辑
             log.info("用户已下线，推送好友申请消息失败");
-            // 根据需求，可以选择是否抛出异常或执行其他逻辑
-            // throw new ServiceException(offlineLogMsg);
         }
     }
 

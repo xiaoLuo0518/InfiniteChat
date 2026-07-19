@@ -1,0 +1,16 @@
+# Build outputs
+**/target/
+*.log
+
+# Local tooling and assistant settings
+.claude/
+.agents/
+.codex/
+
+# IDE-local state
+.idea/workspace.xml
+.idea/shelf/
+
+# OS files
+.DS_Store
+Thumbs.db

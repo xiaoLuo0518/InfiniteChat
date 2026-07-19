@@ -12,6 +12,7 @@ import com.shanyangcode.infinitechat.messagingservice.data.sendMsg.KafkaMsgVO;
 import com.shanyangcode.infinitechat.messagingservice.data.sendMsg.SendMsgRequest;
 import com.shanyangcode.infinitechat.messagingservice.data.sendMsg.SendMsgResponse;
 import com.shanyangcode.infinitechat.messagingservice.exception.ServiceException;
+import com.shanyangcode.infinitechat.messagingservice.feign.RealtimeCommunicationFeignClient;
 import com.shanyangcode.infinitechat.messagingservice.mapper.FriendMapper;
 import com.shanyangcode.infinitechat.messagingservice.mapper.MessageMapper;
 import com.shanyangcode.infinitechat.messagingservice.mapper.UserMapper;
@@ -22,7 +23,6 @@ import com.shanyangcode.infinitechat.messagingservice.model.User;
 import com.shanyangcode.infinitechat.messagingservice.service.MessageService;
 import com.shanyangcode.infinitechat.messagingservice.service.UserSessionService;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.client.ServiceInstance;
@@ -31,7 +31,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
-import java.io.IOException;
+import java.net.URI;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -64,13 +64,17 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     private final UserMapper userMapper;
     private final SessionServiceimpl sessionService;
     private final StringRedisTemplate redisTemplate;
-    private final OkHttpClient httpClient = new OkHttpClient();
+    private final RealtimeCommunicationFeignClient realtimeCommunicationFeignClient;
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ThreadPoolExecutor groupMessageExecutor;
 
     @Autowired
-    public MessageServiceImpl(UserServiceImpl userService, FriendMapper friendMapper, UserSessionService userSessionService, DiscoveryClient discoveryClient, UserMapper userMapper, SessionServiceimpl sessionService, StringRedisTemplate redisTemplate, KafkaTemplate<String, String> kafkaTemplate) {
+    public MessageServiceImpl(UserServiceImpl userService, FriendMapper friendMapper,
+                              UserSessionService userSessionService, DiscoveryClient discoveryClient,
+                              UserMapper userMapper, SessionServiceimpl sessionService,
+                              StringRedisTemplate redisTemplate, KafkaTemplate<String, String> kafkaTemplate,
+                              RealtimeCommunicationFeignClient realtimeCommunicationFeignClient) {
         this.userService = userService;
         this.friendMapper = friendMapper;
         this.userSessionService = userSessionService;
@@ -79,6 +83,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         this.sessionService = sessionService;
         this.redisTemplate = redisTemplate;
         this.kafkaTemplate = kafkaTemplate;
+        this.realtimeCommunicationFeignClient = realtimeCommunicationFeignClient;
         this.groupMessageExecutor = new ThreadPoolExecutor(
                 CORE_POOL_SIZE,
                 MAX_POOL_SIZE,
@@ -107,7 +112,6 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         appMessage.setCreatedAt(formatDate(created));
 
         //4.通过redis查询接收者对应的websocket服务地址并转发
-        //TODO:发送到kafka
         sendKafkaMessage(sendMsgRequest,messageId, created);
         //TODO:转发给RealTimeCommunicationService
         sendRealTimeMessage(sendMsgRequest, appMessage, created);
@@ -144,17 +148,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
     }
 
     private void sendRealTimeMessage(SendMsgRequest sendMsgRequest, AppMessage appMessage, Date created) {
-        //1.将消息转换成json格式
-        String json = JSON.toJSONString(appMessage);
-
-
-        //2.构建http请求请求体
-        RequestBody requestBody = RequestBody.create(
-                MediaType.parse(ConfigEnum.MEDIA_TYPE.getValue()),
-                json
-        );
-
-        //3.通过discoveryClient查找RealTimeCommunicationService实例
+        //通过discoveryClient查找RealTimeCommunicationService实例
         List<ServiceInstance> serviceInstances = discoveryClient.getInstances("RealTimeCommunicationService");
         if (serviceInstances.isEmpty()) {
             {
@@ -162,27 +156,23 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
             }
         }
 
-        //4.根据会话类型转发消息
+        //根据会话类型转发消息
         if (Objects.equals(sendMsgRequest.getSessionType(), SessionType.SINGLE.getValue())) {
-            String nettyServerIP = Objects.requireNonNull(redisTemplate.opsForValue().get(UserConstants.USER_SESSION + sendMsgRequest.getReceiverUserId()));
-            sendSingleMessage(sendMsgRequest, requestBody, nettyServerIP);
+            String nettyServerIP = redisTemplate.opsForValue().get(UserConstants.USER_SESSION + sendMsgRequest.getReceiverUserId());
+            sendSingleMessage(sendMsgRequest, appMessage, nettyServerIP);
         } else {
-            sendGroupMessage(serviceInstances, requestBody);
+            sendGroupMessage(serviceInstances, appMessage);
         }
 
 
     }
 
-    private void sendSingleMessage(SendMsgRequest sendMsgRequest, RequestBody requestBody, String nettyServerIP) {
+    private void sendSingleMessage(SendMsgRequest sendMsgRequest, AppMessage appMessage, String nettyServerIP) {
         String receiveUserId = String.valueOf(sendMsgRequest.getReceiverUserId());
         try {
             if (nettyServerIP != null) {
-                Request request = new Request.Builder()
-                        .url("http://" + nettyServerIP + ":8083" + ConfigEnum.MSG_URL.getValue())
-                        .post(requestBody)
-                        .build();
-                //发送请求
-                executeHttpRequest(request);
+                realtimeCommunicationFeignClient.sendMessage(
+                        URI.create("http://" + nettyServerIP + ":8083"), appMessage);
             } else {
                 log.info("接收者已下线: {}", receiveUserId);
             }
@@ -192,36 +182,17 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         }
     }
 
-    private void sendGroupMessage(List<ServiceInstance> serviceInstances, RequestBody requestBody) {
+    private void sendGroupMessage(List<ServiceInstance> serviceInstances, AppMessage appMessage) {
         for (ServiceInstance instance : serviceInstances) {
             groupMessageExecutor.submit(() -> {
-                String url = instance.getUri().toString();
-                Request request = new Request.Builder()
-                        .url(url + ConfigEnum.MSG_URL.getValue())
-                        .post(requestBody)
-                        .build();
                 try {
-                    executeHttpRequest(request);
-                    log.info("成功发送群聊消息到 {}", url);
+                    realtimeCommunicationFeignClient.sendMessage(instance.getUri(), appMessage);
+                    log.info("成功发送群聊消息到 {}", instance.getUri());
                 } catch (Exception e) {
-                    log.error("发送群聊消息到 {} 失败: {}", url, e.getMessage());
+                    log.error("发送群聊消息到 {} 失败: {}", instance.getUri(), e.getMessage());
                     // 根据需求，可以在此处添加重试机制或其他错误处理逻辑
                 }
             });
-        }
-    }
-
-    private void executeHttpRequest(Request request) throws IOException {
-        try (Response response = httpClient.newCall(request).execute()) {
-            if (!response.isSuccessful()) {
-                throw new IOException("HTTP请求失败: " + response);
-            }
-            ResponseBody responseBody = response.body();
-            if (responseBody != null) {
-                String responseString = responseBody.string();
-                // 处理响应内容（根据业务需求）
-                log.info("HTTP响应: {}", responseString);
-            }
         }
     }
 

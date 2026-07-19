@@ -15,7 +15,6 @@ import javax.validation.constraints.NotNull;
 @Data
 @Accessors(chain = true)
 public class MomentCommentDTO {
-    @NotNull(message = "用户ID不能为空")
     private Long userId;
 
     @NotNull(message = "评论内容不能为空")

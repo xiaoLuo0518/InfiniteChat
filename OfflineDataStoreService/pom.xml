@@ -120,7 +120,6 @@
                     <mainClass>
                         com.shanyangcode.infinitechat.offlinedatastoreservice.OfflineDataStoreServiceApplication
                     </mainClass>
-                    <skip>true</skip>
                 </configuration>
                 <executions>
                     <execution>

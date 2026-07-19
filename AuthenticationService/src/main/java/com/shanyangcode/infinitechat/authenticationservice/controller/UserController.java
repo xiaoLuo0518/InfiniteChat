@@ -1,5 +1,6 @@
 package com.shanyangcode.infinitechat.authenticationservice.controller;
 
+import cn.dev33.satoken.stp.StpUtil;
 import com.shanyangcode.infinitechat.authenticationservice.common.Result;
 import com.shanyangcode.infinitechat.authenticationservice.data.user.login.LoginCodeRequest;
 import com.shanyangcode.infinitechat.authenticationservice.data.user.login.LoginCodeResponse;
@@ -10,7 +11,6 @@ import com.shanyangcode.infinitechat.authenticationservice.data.user.register.Re
 import com.shanyangcode.infinitechat.authenticationservice.data.user.updateAvatar.UpdateAvatarRequest;
 import com.shanyangcode.infinitechat.authenticationservice.data.user.updateAvatar.UpdateAvatarResponse;
 import com.shanyangcode.infinitechat.authenticationservice.service.impl.UserServiceImpl;
-import com.shanyangcode.infinitechat.authenticationservice.utils.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -59,10 +59,15 @@ public class UserController {
     //更新用户头像
     @PatchMapping("/avatar")
     public Result<UpdateAvatarResponse> updateAvatar(@Valid @RequestBody UpdateAvatarRequest request,
-                                                     @RequestHeader String Authorization) {
-        String id = JwtUtil.parse(Authorization).getSubject();
+                                                     @RequestHeader("X-User-Id") String id) {
         UpdateAvatarResponse updateAvatarResponse = userService.updateAvatar(id, request);
         return Result.OK(updateAvatarResponse);
+    }
+
+    @PostMapping("/logout")
+    public Result<Object> logout() {
+        StpUtil.logout();
+        return Result.OK(null);
     }
 
 

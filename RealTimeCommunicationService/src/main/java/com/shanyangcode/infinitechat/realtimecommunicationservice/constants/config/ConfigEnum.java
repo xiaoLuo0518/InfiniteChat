@@ -13,8 +13,7 @@ public enum ConfigEnum {
     SMS_ACCESS_KEY_ID("smsAccessKeyId", "LTAI5t9w4h8x2HkQuBnrxWV9"),
     SMS_ACCESS_KEY_SECRET("smsAccessKeySecret","NXKO23aTAdWhJMKosJPo0HTJXkR5yn"),
     SMS_SIG_NAME("smsSigName","无夕教育科技"),
-    SMS_TEMPLATE_CODE("smsTemplateCode","SMS_471490089"),
-    TOKEN_SECRET_KEY("tokenSecretKey","goat");
+    SMS_TEMPLATE_CODE("smsTemplateCode","SMS_471490089");
 
 
     private final String value;

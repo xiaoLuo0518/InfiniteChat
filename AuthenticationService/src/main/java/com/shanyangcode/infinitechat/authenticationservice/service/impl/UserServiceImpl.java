@@ -2,9 +2,9 @@ package com.shanyangcode.infinitechat.authenticationservice.service.impl;
 
 import cn.hutool.core.lang.Snowflake;
 import cn.hutool.core.util.IdUtil;
+import cn.dev33.satoken.stp.StpUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.shanyangcode.infinitechat.authenticationservice.constants.config.ConfigEnum;
 import com.shanyangcode.infinitechat.authenticationservice.constants.user.ErrorEnum;
 import com.shanyangcode.infinitechat.authenticationservice.constants.user.Register;
 import com.shanyangcode.infinitechat.authenticationservice.constants.verifyCode.VerifyCodeKeyStrategy;
@@ -25,13 +25,12 @@ import com.shanyangcode.infinitechat.authenticationservice.mapper.UserMapper;
 import com.shanyangcode.infinitechat.authenticationservice.model.User;
 import com.shanyangcode.infinitechat.authenticationservice.model.UserBalance;
 import com.shanyangcode.infinitechat.authenticationservice.service.UserService;
-import com.shanyangcode.infinitechat.authenticationservice.utils.JwtUtil;
 import com.shanyangcode.infinitechat.authenticationservice.utils.NickNameGenerateUtil;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
@@ -50,6 +49,8 @@ import static com.shanyangcode.infinitechat.authenticationservice.constants.user
 @Service
 @Slf4j
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
+
+    private static final PasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
     @Autowired
     private StringRedisTemplate redisTemplate;
@@ -84,8 +85,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         //相等的话就存数据库
         //雪花算法生成唯一ID
         Snowflake snowflake = IdUtil.getSnowflake(1, 1);
-        //用户密码存储方式   1.明文存储   2.加密存储
-        String encryptedPassword = DigestUtils.md5DigestAsHex(password.getBytes());
+        String encryptedPassword = PASSWORD_ENCODER.encode(password);
         User user = new User()
                 .setUserId(snowflake.nextId())
                 .setPassword(encryptedPassword)
@@ -121,24 +121,16 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             throw new UserException("用户不存在", LOGIN_USER_NOT_EXIST.getCode());
         }
 
-        //获取加密形式的密码  方便与数据库中的密码进行比对
-        String password = DigestUtils.md5DigestAsHex(loginRequest.getPassword().getBytes());
-        if (user.getPassword().equals(password)) {
+        if (!matchesPasswordAndUpgrade(user, loginRequest.getPassword())) {
             throw new UserException(LOGIN_PASSWORD_ERROR.getMessage(), LOGIN_PASSWORD_ERROR.getCode());
         }
 
         LoginResponse loginResponse = new LoginResponse();
         BeanUtils.copyProperties(user, loginResponse);
 
-        //token,session,jwt
-        //jwt  json web token
-        //header payload signature
-        String token = JwtUtil.generate(user.getUserId());
+        StpUtil.login(user.getUserId());
+        String token = StpUtil.getTokenValue();
         loginResponse.setToken(token);
-
-
-        Long userId = loginResponse.getUserId();
-        saveToken(userId, token);
 
         return loginResponse;
 
@@ -162,31 +154,13 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         LoginCodeResponse loginCodeResponse = new LoginCodeResponse();
         BeanUtils.copyProperties(user, loginCodeResponse);
 
-        //token,session,jwt
-        //jwt  json web token
-        //header payload signature
-        String token = JwtUtil.generate(user.getUserId());
+        StpUtil.login(user.getUserId());
+        String token = StpUtil.getTokenValue();
         loginCodeResponse.setToken(token);
-
-
-        Long userId = loginCodeResponse.getUserId();
-        saveToken(userId, token);
 
 
         return loginCodeResponse;
 
-    }
-
-    //将redis保存到redis   userId:token:xxxxxxxxxxx
-    private void saveToken(Long userId, String token) {
-        // 解析 JWT，拿到 exp（秒级时间戳）
-        Claims claims = Jwts.parser()
-                .setSigningKey(ConfigEnum.TOKEN_SECRET_KEY.getText())
-                .parseClaimsJws(token)
-                .getBody();
-        String key = "user:token:" + userId;
-        redisTemplate.opsForValue().set(key, token);
-        redisTemplate.expireAt(key, claims.getExpiration());
     }
 
     @Override
@@ -223,6 +197,33 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
         //2.查询到记录，说明该手机号已经存在
         return count > 0;
+    }
+
+    /**
+     * 新密码使用 BCrypt。旧的 MD5 用户首次成功登录后自动升级，避免已有账号失效。
+     */
+    private boolean matchesPasswordAndUpgrade(User user, String rawPassword) {
+        String storedPassword = user.getPassword();
+        if (storedPassword == null) {
+            return false;
+        }
+
+        if (storedPassword.startsWith("$2a$")
+                || storedPassword.startsWith("$2b$")
+                || storedPassword.startsWith("$2y$")) {
+            return PASSWORD_ENCODER.matches(rawPassword, storedPassword);
+        }
+
+        String legacyPassword = DigestUtils.md5DigestAsHex(rawPassword.getBytes());
+        if (!storedPassword.equals(legacyPassword)) {
+            return false;
+        }
+
+        user.setPassword(PASSWORD_ENCODER.encode(rawPassword));
+        if (!this.updateById(user)) {
+            log.warn("用户 {} 的密码摘要升级为 BCrypt 失败，将在下次登录时重试", user.getUserId());
+        }
+        return true;
     }
 
 }

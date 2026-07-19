@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: GateWay
+  redis:
+    database: 0
+    host: 47.104.169.101
+    port: 6379
+    password: e65K4t8w2
   cloud:
     nacos:
       discovery:
@@ -54,7 +59,6 @@ spring:
             - Path=/api/v1/user/**
             # - After=2026-01-20T17:42:47.789-07:00[America/Denver]7
           filters:
-            - AddRequestHeader=X-Request-Source, InfiniteChat-GateWay
             - AddResponseHeader=X-Response-Source, InfiniteChat-GateWay
         # 实时通信服务
         - id: RealTimeCommunicationService
@@ -88,4 +92,12 @@ spring:
           uri: lb://ContactService
           predicates:
             - Path=/api/v1/contact/**
+
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 86400
+  active-timeout: -1
+  is-concurrent: false
+  is-share: false
 

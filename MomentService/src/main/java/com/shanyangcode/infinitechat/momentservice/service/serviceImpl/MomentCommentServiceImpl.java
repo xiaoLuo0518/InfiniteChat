@@ -33,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.validation.constraints.NotNull;
 import java.util.Collections;
-import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.zip.DataFormatException;
@@ -177,11 +176,8 @@ public class MomentCommentServiceImpl extends ServiceImpl<MomentCommentMapper, M
             throw new UserException(ErrorEnum.DELETE_MOMENT_COMMENT_FAIL_msg);
         }
 
-        comment.setIsDelete(MomentConstants.DELETED);
-        comment.setUpdateTime(new Date());
-
-        boolean update = this.updateById(comment);
-        if (!update) {
+        boolean removed = this.removeById(comment.getCommentId());
+        if (!removed) {
             log.error("删除评论失败");
             throw new DataBaseException("数据库异常");
         }
@@ -194,11 +190,7 @@ public class MomentCommentServiceImpl extends ServiceImpl<MomentCommentMapper, M
         commentQueryWrapper.eq(MomentConstants.FIELD_MOMENT_ID, momentId)
                 .eq(MomentConstants.FIELD_PARENT_COMMENT_ID, commentId);
 
-        MomentComment momentComment = new MomentComment();
-        momentComment.setIsDelete(MomentConstants.DELETED);
-        momentComment.setUpdateTime(new Date());
-
-        this.update(momentComment, commentQueryWrapper);
+        this.remove(commentQueryWrapper);
 
     }
 
@@ -208,7 +200,7 @@ public class MomentCommentServiceImpl extends ServiceImpl<MomentCommentMapper, M
         queryWrapper.eq(MomentConstants.FIELD_MOMENT_ID, momentId)
                 .eq(MomentConstants.FIELD_COMMENT_ID, commentId)
                 .eq(MomentConstants.FIELD_USER_ID, userId);
-        return this.getById(queryWrapper);
+        return this.getOne(queryWrapper);
     }
 
 

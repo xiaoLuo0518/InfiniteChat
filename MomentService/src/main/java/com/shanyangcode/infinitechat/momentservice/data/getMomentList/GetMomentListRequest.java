@@ -18,7 +18,6 @@ public class GetMomentListRequest {
     /**
      * 用户ID (路径参数)
      */
-    @NotNull(message = "用户ID不能为空")
     private Long userId;
 
     /**

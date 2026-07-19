@@ -15,7 +15,6 @@ import java.util.List;
 @Data
 @Accessors(chain = true)
 public class InviteGroupRequest {
-    @NotNull(message = "邀请发起者Id不能为空")
     private Long inviteUserId;
     @NotNull(message = "会话sessionId不能为空")
     private Long sessionId;

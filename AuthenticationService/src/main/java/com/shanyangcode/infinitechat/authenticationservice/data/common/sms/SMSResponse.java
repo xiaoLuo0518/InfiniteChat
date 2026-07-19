@@ -14,6 +14,4 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class SMSResponse {
     private String phone;
-    private String code;
-
 }
