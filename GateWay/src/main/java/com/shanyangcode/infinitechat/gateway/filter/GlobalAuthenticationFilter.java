@@ -12,6 +12,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -52,15 +53,17 @@ public class GlobalAuthenticationFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange, "Token 不能为空");
         }
 
-        try {
-            Object loginId = StpUtil.getLoginIdByToken(token);
-            if (loginId == null) {
-                return unauthorized(exchange, "登录已过期");
-            }
-            return chain.filter(withTrustedHeaders(exchange, loginId.toString()));
-        } catch (Exception e) {
-            return unauthorized(exchange, "登录状态无效");
-        }
+        // Sa-Token's Redis-backed DAO is synchronous. Run it away from the
+        // Reactor HTTP event loop to avoid block()/blockFirst() failures.
+        return Mono.fromCallable(() -> StpUtil.getLoginIdByToken(token))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(loginId -> {
+                    if (loginId == null) {
+                        return unauthorized(exchange, "登录已过期");
+                    }
+                    return chain.filter(withTrustedHeaders(exchange, loginId.toString()));
+                })
+                .onErrorResume(e -> unauthorized(exchange, "登录状态无效"));
     }
 
     private ServerWebExchange withTrustedHeaders(ServerWebExchange exchange, String userId) {

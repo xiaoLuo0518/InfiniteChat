@@ -20,7 +20,10 @@ public class UserSessionServiceImpl extends ServiceImpl<UserSessionMapper, UserS
 
     @Override
     public List<Long> getUserIdsBySessionId(Long sessionId) {
-        List<UserSession> userSessionList = this.lambdaQuery().eq(UserSession::getSessionId, sessionId).list();
+        List<UserSession> userSessionList = this.lambdaQuery()
+                .eq(UserSession::getSessionId, sessionId)
+                .eq(UserSession::getStatus, 1)
+                .list();
         return userSessionList.stream()
                 .map(UserSession::getUserId)
                 .collect(Collectors.toList());

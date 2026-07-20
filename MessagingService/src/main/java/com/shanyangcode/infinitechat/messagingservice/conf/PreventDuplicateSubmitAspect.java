@@ -5,11 +5,14 @@ import com.shanyangcode.infinitechat.messagingservice.util.annotation.PreventDup
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.annotation.Around;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.util.DigestUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @ClassName preventDuplicateSubmitAspect
@@ -21,27 +24,36 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 @Aspect
 public class PreventDuplicateSubmitAspect {
-    private final Map<String, Long> requestCache = new ConcurrentHashMap<>();
+    private static final String KEY_PREFIX = "prevent-duplicate-submit:";
 
+    private final StringRedisTemplate redisTemplate;
 
-    public Object preventDuplicate(ProceedingJoinPoint joinPoint, PreventDuplicateSubmit preventDuplicateSubmit) {
-        //根据方法名和参数生成唯一键
-        String key = joinPoint.getSignature().toShortString() + Arrays.toString(joinPoint.getArgs());
-        long currentTime = System.currentTimeMillis();
+    public PreventDuplicateSubmitAspect(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
 
-        Long lastRequestTime = requestCache.get(key);
+    @Around("@annotation(preventDuplicateSubmit)")
+    public Object preventDuplicate(ProceedingJoinPoint joinPoint,
+                                   PreventDuplicateSubmit preventDuplicateSubmit) throws Throwable {
+        String requestIdentity = joinPoint.getSignature().toLongString()
+                + Arrays.deepToString(joinPoint.getArgs());
+        String key = KEY_PREFIX + DigestUtils.md5DigestAsHex(
+                requestIdentity.getBytes(StandardCharsets.UTF_8));
 
-        if (lastRequestTime != null && (currentTime - lastRequestTime) < preventDuplicateSubmit.timeout()) {
-            log.warn("Duplicate submission detected for method：{}",key);
+        Boolean acquired = redisTemplate.opsForValue().setIfAbsent(
+                key,
+                "1",
+                Duration.ofMillis(preventDuplicateSubmit.timeout()));
+        if (!Boolean.TRUE.equals(acquired)) {
+            log.warn("Duplicate submission detected for method: {}", joinPoint.getSignature().toShortString());
             throw new ServiceException("请勿重复提交请求");
         }
 
-        requestCache.put(key,currentTime);
-
-        try{
+        try {
             return joinPoint.proceed();
-        } catch (Throwable e) {
-            throw new RuntimeException(e);
+        } catch (Throwable throwable) {
+            redisTemplate.delete(key);
+            throw throwable;
         }
     }
 }

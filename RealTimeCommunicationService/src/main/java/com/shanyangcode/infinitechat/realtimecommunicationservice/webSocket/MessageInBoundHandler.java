@@ -1,12 +1,10 @@
 package com.shanyangcode.infinitechat.realtimecommunicationservice.webSocket;
 
-import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.json.JSONUtil;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.constants.MessageTypeEnum;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.constants.UserConstants;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.exception.MessageTypeException;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.model.AckData;
-import com.shanyangcode.infinitechat.realtimecommunicationservice.model.LogOutData;
 import com.shanyangcode.infinitechat.realtimecommunicationservice.model.message.MessageDTO;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandler;
@@ -19,7 +17,6 @@ import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
-import java.net.InetAddress;
 
 
 /**
@@ -78,8 +75,7 @@ public class MessageInBoundHandler extends SimpleChannelInboundHandler<TextWebSo
 
     //处理退出请求
     private void processLogOut(ChannelHandlerContext ctx, MessageDTO msg) {
-        LogOutData logOutData = JSONUtil.toBean(msg.getData().toString(), LogOutData.class);
-        Integer userUuid = logOutData.getUserUuid();
+        String userUuid = ChannelManager.getUserByChannel(ctx.channel());
         log.info("请求断开用户{}的连接...", userUuid);
         offline(ctx);
         log.info("断开连接成功！");
@@ -131,44 +127,21 @@ public class MessageInBoundHandler extends SimpleChannelInboundHandler<TextWebSo
 
         //此时已经升级为websocket协议  在这里验证一下token是否能进行后续的操作
         if (evt instanceof WebSocketServerProtocolHandler.HandshakeComplete) {
-            //token的信息已经被NettyUtils贴到了管道中
-            String token = NettyUtils.getAttr(ctx.channel(), NettyUtils.TOKEN);
-            String userUuid = resolveUserId(token);
-            if (userUuid == null) {
-                log.info("token invalid");
-                ctx.close();
-            } else {
-                NettyUtils.setAttr(ctx.channel(), NettyUtils.UID, userUuid);
-                //将登录信息放入到 redis，用户与 netty 服务器的映射
-                redisTemplate.opsForValue().set(UserConstants.USER_SESSION + userUuid, InetAddress.getLocalHost().getHostAddress());
-
-                //放置一个用户产生多个连接
-                Channel channel = ChannelManager.getChannelByUserId(userUuid);
-                if (channel != null) {
-                    ChannelManager.removeUserChannel(userUuid);
-                    ChannelManager.removeChannelUser(channel);
-                    channel.close();
-                }
-
-                //再将新的channel放入到其中
-                ChannelManager.addUserChannel(userUuid, ctx.channel());
-                ChannelManager.addChannelUser(ctx.channel(), userUuid);
-                log.info("客户端连接成功，用户id:{},客户端地址为:{}", userUuid, ctx.channel().remoteAddress());
-
-            }
-
-
+            String userUuid = NettyUtils.getAttr(ctx.channel(), NettyUtils.UID);
+            log.info("客户端连接成功，用户id:{},客户端地址为:{}", userUuid, ctx.channel().remoteAddress());
         }
 
     }
 
     //关闭连接
     private void offline(ChannelHandlerContext ctx) {
-        String userUuid = ChannelManager.getUserByChannel(ctx.channel());
+        String userUuid = ChannelManager.removeChannelUser(ctx.channel());
         try {
-            ChannelManager.removeChannelUser(ctx.channel());
             if (userUuid != null) {
-                ChannelManager.removeUserChannel(userUuid);
+                boolean removedCurrentChannel = ChannelManager.removeUserChannel(userUuid, ctx.channel());
+                if (removedCurrentChannel) {
+                    redisTemplate.delete(UserConstants.USER_SESSION + userUuid);
+                }
                 log.info("客户端关闭连接UserId:{},客户端地址为:{}", userUuid, ctx.channel().remoteAddress());
             }
         } catch (Exception e) {
@@ -178,22 +151,6 @@ public class MessageInBoundHandler extends SimpleChannelInboundHandler<TextWebSo
             if (ctx.channel() != null) {
                 ctx.channel().close();
             }
-            // 在redis中删除对应的key
-            redisTemplate.opsForValue().getAndDelete(UserConstants.USER_SESSION + userUuid);
-        }
-    }
-
-
-    private String resolveUserId(String token) {
-        if (token == null || token.trim().isEmpty()) {
-            return null;
-        }
-        try {
-            Object loginId = StpUtil.getLoginIdByToken(token);
-            return loginId == null ? null : loginId.toString();
-        } catch (Exception e) {
-            log.info("Sa-Token 登录状态无效");
-            return null;
         }
     }
 

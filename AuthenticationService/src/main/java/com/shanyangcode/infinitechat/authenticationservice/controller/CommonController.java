@@ -30,7 +30,7 @@ public class CommonController {
     }
 
 
-    @GetMapping("/sms")
+    @PostMapping("/sms")
     public Result<SMSResponse> sendSms(@RequestBody SMSRequest smsRequest) {
         SMSResponse smsResponse = commonService.sendSms(smsRequest);
         return Result.OK(smsResponse);

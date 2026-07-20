@@ -1,6 +1,9 @@
 # Build outputs
 **/target/
 *.log
+**/node_modules/
+**/dist/
+.env.local
 
 # Local tooling and assistant settings
 .claude/

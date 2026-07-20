@@ -26,7 +26,7 @@ InfiniteChat 是一个用于学习和求职展示的微服务即时通讯项目�
 - [x] 为离线消息 POST 接口补充正确的 JSON 请求体绑定。
 - [x] 修复朋友圈取消点赞和删除评论时把 QueryWrapper 传给 `getById()` 的问题，并使用 MyBatis-Plus 逻辑删除方法更新状态。
 - [x] 修复好友申请 READ 状态分支缺少 return/break 的问题。
-- [ ] 给红包防重复提交切面添加有效的 AOP advice 配置。
+- [x] 给红包防重复提交切面添加有效的 AOP advice 配置。
 - [ ] 为红包领取流程增加事务、幂等和并发控制。
 
 ## P1：建议在投递简历前完成

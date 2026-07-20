@@ -16,13 +16,17 @@ public class ChannelManager {
     private static final ConcurrentHashMap<Channel, String> CHANNEL_USER_MAP = new ConcurrentHashMap<Channel, String>();
 
     //添加一个用户和管道映射
-    public static void addUserChannel(String userUuId, Channel channel) {
-        USER_CHANNEL_MAP.put(userUuId, channel);
+    public static Channel addUserChannel(String userUuId, Channel channel) {
+        return USER_CHANNEL_MAP.put(userUuId, channel);
     }
 
     //删除一个用户和管道映射
     public static void removeUserChannel(String userUuId) {
         USER_CHANNEL_MAP.remove(userUuId);
+    }
+
+    public static boolean removeUserChannel(String userUuId, Channel channel) {
+        return USER_CHANNEL_MAP.remove(userUuId, channel);
     }
 
     //获得一个用户和管道映射
@@ -36,8 +40,8 @@ public class ChannelManager {
     }
 
     //删除一个管道和用户映射
-    public static void removeChannelUser(Channel channel) {
-        CHANNEL_USER_MAP.remove(channel);
+    public static String removeChannelUser(Channel channel) {
+        return CHANNEL_USER_MAP.remove(channel);
     }
 
     //获得一个用户和管道映射

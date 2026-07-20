@@ -122,6 +122,7 @@ public class ApplyFriendServiceImpl extends ServiceImpl<ApplyFriendMapper, Apply
         //遍历查到的好友添加通知  构建VO
         for (ApplyFriend applyFriend : applyFriendList) {
             ApplyFriendVO applyFriendVO = new ApplyFriendVO();
+            applyFriendVO.setApplyFriendId(String.valueOf(applyFriend.getId()));
             applyFriendVO.setMsg(applyFriend.getMsg());
             applyFriendVO.setStatus(applyFriend.getStatus());
             applyFriendVO.setTime(applyFriend.getCreatedAt());

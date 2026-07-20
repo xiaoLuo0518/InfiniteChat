@@ -15,6 +15,9 @@ import java.util.Date;
 @Data
 @Accessors(chain = true)
 public class ApplyFriendVO {
+    /** 好友申请主键，客户端处理申请时必须回传。 */
+    private String applyFriendId;
+
     private String userUuid;
 
     private String nickname;

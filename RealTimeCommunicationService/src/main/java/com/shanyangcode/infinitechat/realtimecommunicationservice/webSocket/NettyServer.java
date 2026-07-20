@@ -13,6 +13,7 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler;
+import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolConfig;
 import io.netty.handler.logging.LogLevel;
 import io.netty.handler.logging.LoggingHandler;
 import io.netty.handler.timeout.IdleStateHandler;
@@ -97,7 +98,13 @@ public class NettyServer {
                         //token和userId的获取 使用 NettyUtils.setAttr 把这些信息 绑定到当前 Channel 的 Attribute 中
                         pipeline.addLast(new WebSocketTokenAuthHeader());
                         //处理 WebSocket 协议升级（HTTP → WebSocket）。
-                        pipeline.addLast(new WebSocketServerProtocolHandler("/ws"));
+                        pipeline.addLast(new WebSocketServerProtocolHandler(
+                                WebSocketServerProtocolConfig.newBuilder()
+                                        .websocketPath("/ws")
+                                        .checkStartsWith(true)
+                                        .build()
+                        ));
+                        pipeline.addLast(new WebSocketHandshakeCompletionHandler(redisTemplate));
                         pipeline.addLast(new MessageInBoundHandler(redisTemplate));
                     }
                 });

@@ -97,6 +97,7 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
 
     @Override
     public SendMsgResponse sendMessage(SendMsgRequest sendMsgRequest) {
+        validateRequest(sendMsgRequest);
         //1.校验发送者
         validateSender(sendMsgRequest);
         //2.判断是群聊还是单聊，群聊的话获取用户名单
@@ -216,6 +217,12 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
         appMessage.setUserName(sendUser.getUserName());
 
         Session session = sessionService.getById(sendMsgRequest.getSessionId());
+        if (session == null || session.getStatus() != STATUS_ACTIVE) {
+            throw new ServiceException("会话不存在或已失效");
+        }
+        if (!Objects.equals(session.getType(), sendMsgRequest.getSessionType())) {
+            throw new ServiceException("会话类型不匹配");
+        }
         log.info("会话id:{}", session.getId());
         log.info("会话信息:{}", session);
         //单聊逻辑
@@ -250,29 +257,53 @@ public class MessageServiceImpl extends ServiceImpl<MessageMapper, Message> impl
 
     }
 
+    private void validateRequest(SendMsgRequest sendMsgRequest) {
+        if (sendMsgRequest == null) {
+            throw new ServiceException("请求体不能为空");
+        }
+        if (sendMsgRequest.getSendUserId() == null) {
+            throw new ServiceException("发送者不能为空");
+        }
+        if (sendMsgRequest.getSessionId() == null) {
+            throw new ServiceException("会话ID不能为空");
+        }
+        if (!Objects.equals(sendMsgRequest.getSessionType(), SessionType.SINGLE.getValue())
+                && !Objects.equals(sendMsgRequest.getSessionType(), SessionType.GROUP.getValue())) {
+            throw new ServiceException("无效的会话类型");
+        }
+        if (sendMsgRequest.getType() == null || sendMsgRequest.getData() == null) {
+            throw new ServiceException("消息类型和内容不能为空");
+        }
+    }
+
 
     private List<Long> getReceiverUserIds(SendMsgRequest sendMsgRequest) {
-        List<Long> receiverIds = new ArrayList<>();
+        List<Long> sessionUserIds = userSessionService.getUserIdsBySessionId(sendMsgRequest.getSessionId());
+        if (!sessionUserIds.contains(sendMsgRequest.getSendUserId())) {
+            throw new ServiceException("发送者不在该会话内");
+        }
+
+        List<Long> receiverIds = new ArrayList<>(sessionUserIds);
+        receiverIds.remove(sendMsgRequest.getSendUserId());
         int sessionType = sendMsgRequest.getSessionType();
         //单聊逻辑
         if (sessionType == SessionType.SINGLE.getValue()) {
-            Long receiverId = sendMsgRequest.getReceiverUserId();
-            receiverIds.add(receiverId);
+            if (receiverIds.size() != 1) {
+                throw new ServiceException("单聊会话成员数据异常");
+            }
+            Long receiverId = receiverIds.get(0);
+            if (sendMsgRequest.getReceiverUserId() != null
+                    && !Objects.equals(sendMsgRequest.getReceiverUserId(), receiverId)) {
+                throw new ServiceException("接收者不属于该会话");
+            }
+            // 客户端可以省略 receiverUserId，以服务端会话成员关系为准。
+            sendMsgRequest.setReceiverUserId(receiverId);
             //校验好友关系
             validateSingleSession(sendMsgRequest.getSendUserId(), receiverId);
         }
         //群聊逻辑
         else {
-            //通过sessionId(群聊id)找到群内所有的userId
-            receiverIds.addAll(userSessionService.getUserIdsBySessionId(sendMsgRequest.getSessionId()));
             log.info("群聊接受者列表:{}", receiverIds);
-            //将发送者从receiverIds中移除 不用给自己发消息
-            boolean removed = receiverIds.remove(sendMsgRequest.getSendUserId());
-            if (removed) {
-                log.info("移除发送者后的消息列表：{}", receiverIds);
-            } else {
-                throw new ServiceException("发送者不在群聊内");
-            }
         }
 
         return receiverIds;
